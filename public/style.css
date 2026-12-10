@@ -7,7 +7,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: #0a0b0e; color: #edf0f5; font: 14px Inter, "Segoe UI", sans-serif; }
-.terminal { max-width: 1560px; margin: auto; padding: 30px clamp(16px, 4vw, 56px); }
+.terminal { min-height: 100dvh; padding: 22px clamp(14px, 2.8vw, 48px); }
 .brand { display: flex; align-items: center; gap: 9px; color: var(--gold); font-weight: 650; }
 .mark { background: #342a18; padding: 4px 7px; border-radius: 6px; }
 h1 { font-size: clamp(26px, 4vw, 42px); letter-spacing: -.035em; margin: 17px 0 24px; }
@@ -23,13 +23,14 @@ h1 { font-size: clamp(26px, 4vw, 42px); letter-spacing: -.035em; margin: 17px 0 
 button, select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 8px 11px; }
 button { cursor: pointer; color: var(--gold); }
 button:disabled { opacity: .55; }
-.table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+.table-scroll { overflow: auto; max-height: 72dvh; border: 1px solid var(--line); border-radius: 8px; }
 table { border-collapse: collapse; width: 100%; min-width: 690px; }
 th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); }
-th { font-weight: 550; color: var(--muted); background: var(--surface); font-size: 12px; }
+th { position: sticky; top: 0; z-index: 1; font-weight: 550; color: var(--muted); background: var(--surface); font-size: 12px; }
 td:nth-child(n+3), th:nth-child(n+3) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover, tbody tr:focus-within { background: #1b1e25; }
+tbody tr:nth-child(even):not(:hover):not(:focus-within) { background: #101216; }
 a { color: inherit; text-decoration: none; }
 a:hover { text-decoration: underline; }
 .product { font-weight: 650; }

@@ -142,3 +142,19 @@ $('#settings').onclick = () => {
 };
 load();
 if (!snapshotMode) refreshGram();
+
+const fullscreen = $('#fullscreen');
+if (document.fullscreenEnabled) {
+  fullscreen.hidden = false;
+  fullscreen.onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      fullscreen.textContent = 'F11 ile tam ekran';
+    }
+  };
+  document.addEventListener('fullscreenchange', () => {
+    fullscreen.textContent = document.fullscreenElement ? 'Tam ekrandan çık' : 'Tam ekran';
+  });
+}
