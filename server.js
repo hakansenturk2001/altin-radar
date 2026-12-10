@@ -37,13 +37,21 @@ function text(html) {
     .replace(/&#8378;|&#x20BA;/gi, '₺').replace(/\s+/g, ' ').trim();
 }
 async function fetchHtml(url) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
-  try {
-    const res = await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'Mozilla/5.0 AltinRadar/0.1', 'accept-language': 'tr-TR,tr;q=0.9' } });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.text();
-  } finally { clearTimeout(timer); }
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { 'user-agent': 'Mozilla/5.0 AltinRadar/0.1', 'accept-language': 'tr-TR,tr;q=0.9' } });
+      if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
+      return await res.text();
+    } catch (error) {
+      const transient = !error.status || [500, 502, 503, 504].includes(error.status);
+      if (attempt >= 1 || !transient) {
+        if (error.name === 'TimeoutError') throw new Error('Bağlantı zaman aşımı');
+        if (error.cause?.code) throw new Error('Bağlantı kurulamadı (' + error.cause.code + ')');
+        throw error;
+      }
+      await new Promise(resolve => setTimeout(resolve, 600));
+    }
+  }
 }
 function productImage(html, pageUrl) {
   const og = html.match(/<meta\s+property=["']og:image["']\s+content=["']([^"']+)/i)?.[1];

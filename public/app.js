@@ -80,7 +80,7 @@ function render() {
   $('#offers').innerHTML = rows.map(row => row.html).join('') || '<tr><td colspan="7">Bu filtrelerle eşleşen teklif yok.</td></tr>';
   $('#sources').innerHTML = data.sources.map(source =>
     '<div class="source">' + escapeHtml(source.name) + '<span>' +
-    (source.ok ? source.count + ' teklif' : 'Erişim hatası') + '</span></div>').join('');
+    (source.ok ? source.count + ' teklif' : escapeHtml(source.error || 'Erişim hatası')) + '</span></div>').join('');
   $('#updated').textContent = 'Son kontrol: ' + new Date(data.updatedAt).toLocaleTimeString('tr-TR');
   renderSettings();
 }
