@@ -34,6 +34,8 @@ tbody tr:nth-child(even):not(:hover):not(:focus-within) { background: #101216; }
 a { color: inherit; text-decoration: none; }
 a:hover { text-decoration: underline; }
 .product { font-weight: 650; }
+.product-link { display: inline-flex; align-items: center; gap: 9px; }
+.product-thumb { width: 33px; height: 33px; object-fit: contain; border-radius: 6px; background: #1c2026; }
 .weight { color: var(--gold); }
 .muted, small { color: var(--muted); }
 td small { margin-inline-start: 6px; }

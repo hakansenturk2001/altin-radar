@@ -45,6 +45,17 @@ async function fetchHtml(url) {
     return await res.text();
   } finally { clearTimeout(timer); }
 }
+function productImage(html, pageUrl) {
+  const og = html.match(/<meta\s+property=["']og:image["']\s+content=["']([^"']+)/i)?.[1];
+  const structured = html.match(/"image"\s*:\s*\[?\s*("(?:\\.|[^"\\])*")/i)?.[1];
+  if (!og && !structured) return null;
+  try {
+    const url = new URL(og || JSON.parse(structured), pageUrl);
+    return url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
 async function scrapeAga() {
   const urls = [sources[1].url, 'https://www.agakulche.com/ziynet-altin'];
   const productPages = {
@@ -59,6 +70,12 @@ async function scrapeAga() {
     'AgaKulche Eski Kulplu Ziynet Tam Altın': 'agakulche-ziynet-tam-eski-kulplu-iko-guvence-etiketli',
     'AgaKulche Yeni Tarihli Ziynet Tam Altın': 'ziynet-tam-altin-yeni-tarihli-2024'
   };
+  for (const date of ['Eski', 'Yeni']) {
+    for (const count of [3, 5]) {
+      productPages['AgaKulche ' + date + ' ' + count + ' Adet Ata Tam Altın'] =
+        'agakulche-' + date.toLowerCase() + '-' + count + '-adet-ata-tam-altin';
+    }
+  }
   const items = [];
   const re = /"item_name"\s*:\s*"([^"]+)"[\s\S]{0,700}?"price"\s*:\s*([\d.]+)/g;
   const pages = await Promise.allSettled(urls.map(fetchHtml));
@@ -67,31 +84,35 @@ async function scrapeAga() {
     for (const m of page.value.matchAll(re)) {
       if (!/\b(eski|yeni)\b/i.test(m[1])) continue;
       const product = normalizeProduct(m[1]);
-      if (product && !/\badet\b/i.test(m[1]) && !items.some(x => x.name === m[1])) items.push({ source: 'AgaKulche', product, name: m[1], card: Number(m[2]), transfer: null, installments: null, url: urls[i] });
+      const count = product === 'Ata Lira' ? m[1].match(/\b([35]) Adet Ata Tam\b/i)?.[1] : null;
+      if (!product || (!count && /\badet\b/i.test(m[1])) || items.some(x => x.name === m[1])) continue;
+      items.push({ source: 'AgaKulche', product: count ? product + ' (' + count + ' adet)' : product, name: m[1],
+        card: Number(m[2]), transfer: null, installments: null, url: urls[i] });
     }
   }
   const details = items.map(async offer => {
     const slug = productPages[offer.name];
     if (!slug) return;
     const url = new URL('/' + slug, urls[0]).href;
-    const plain = text(await fetchHtml(url));
+    const html = await fetchHtml(url);
+    const plain = text(html);
     const transfer = trNumber(plain.match(/Havale Fiyatı\s*([\d.]+,\d{2})\s*TL/i)?.[1]);
-    if (!transfer) return;
     const card = trNumber(plain.match(/(?:K\.Kartı|Tek Çekim) Fiyatı\s*([\d.]+,\d{2})\s*TL/i)?.[1]);
-    Object.assign(offer, { url, transfer, card: card ?? offer.card });
+    Object.assign(offer, { url, transfer, card: card ?? offer.card, image: productImage(html, url) });
   });
   const bracelets = await Promise.allSettled([
     [5, 'agakulche-5-gram-22-ayar-ajda-bilezik'],
     [10, 'agakulche-ajda-bilezik-10-gram-22-ayar-bilezik']
   ].map(async ([grams, slug]) => {
     const url = 'https://www.agakulche.com/' + slug;
-    const plain = text(await fetchHtml(url));
+    const html = await fetchHtml(url);
+    const plain = text(html);
     const card = trNumber(plain.match(/Tek Çekim Fiyatı\s*([\d.]+,\d{2})\s*TL/i)?.[1]
       ?? plain.match(/KREDİ KARTINA 3 TAKSİT\s*([\d.]+,\d{2})\s*TL/i)?.[1]);
     const transfer = trNumber(plain.match(/Havale Fiyatı\s*([\d.]+,\d{2})\s*TL/i)?.[1]);
     const total = trNumber(plain.match(/\b3 Taksit\s*([\d.]+,\d{2})\s*TL\s*Sigortalı Kargo/i)?.[1]
       ?? plain.match(/KREDİ KARTINA 3 TAKSİT\s*([\d.]+,\d{2})\s*TL\s*PEŞİN FİYATINA/i)?.[1]);
-    return { source: 'AgaKulche', product: grams + ' gr Ajda Bilezik', name: 'AgaKulche ' + grams + ' Gram 22 Ayar Ajda Altın Bilezik', card, transfer, installments: total ? [total] : [], installmentCount: 3, url };
+    return { source: 'AgaKulche', product: grams + ' gr Ajda Bilezik', name: 'AgaKulche ' + grams + ' Gram 22 Ayar Ajda Altın Bilezik', card, transfer, installments: total ? [total] : [], installmentCount: 3, url, image: productImage(html, url) };
   }));
   await Promise.allSettled(details);
   for (const result of bracelets) if (result.status === 'fulfilled') items.unshift(result.value);
@@ -163,12 +184,13 @@ async function scrapeHarem() {
 }
 async function scrapeRimaAjda() {
   const url = 'https://rimagold.com.tr/urunler/22-ayar-10-gram-ajda-bilezik';
-  const plain = text(await fetchHtml(url));
+  const html = await fetchHtml(url);
+  const plain = text(html);
   const match = plain.match(/Sigortalı Kargo\s*([\d.]+,\d{2})\s*₺\s*([\d.]+,\d{2})\s*₺/);
   if (!match) return [];
   const payment = plain.slice(match.index, match.index + 450);
   const installments = [...payment.matchAll(/([23]) taksit ile ödeme kolaylığı!\s*([\d.]+,\d{2})\s*₺/g)];
-  return [{ source: 'RimaGold', product: '10 gr Ajda Bilezik', name: '22 Ayar 10 Gram Ajda Bilezik (Sigortalı Kargo)', url,
+  return [{ source: 'RimaGold', product: '10 gr Ajda Bilezik', name: '22 Ayar 10 Gram Ajda Bilezik (Sigortalı Kargo)', url, image: productImage(html, url),
     card: trNumber(match[1]), transfer: trNumber(match[2]),
     installmentCount: Number(installments[0]?.[1] || 2), installments: installments.map(row => trNumber(row[2])) }];
 }
@@ -177,21 +199,25 @@ async function scrapeAtaProduct(source, url, product, name, paymentPattern) {
   const plain = text(html.replace(/<!--[\s\S]*?-->/g, ' '));
   const match = plain.match(paymentPattern);
   if (!match) return [];
-  return [{ source, product, name, url, card: trNumber(match[1]), transfer: trNumber(match[2]), installments: [] }];
+  return [{ source, product, name, url, card: trNumber(match[1]), transfer: trNumber(match[2]), installments: [], image: productImage(html, url) }];
 }
 
 const insuredPrices = /Sigortalı Kargo\s*([\d.]+,\d{2})\s*₺\s*([\d.]+,\d{2})\s*₺/i;
 
 async function scrapeEHarem() {
-  const results = await Promise.allSettled(['Eski', 'Yeni'].map(async date => {
-    const url = new URL('/' + date.toLowerCase() + '-cumhuriyet-altini-ata-lira', sources[5].url).href;
+  const products = ['Eski', 'Yeni'].flatMap(date => [1, 5].map(count => ({ date, count })));
+  const results = await Promise.allSettled(products.map(async ({ date, count }) => {
+    const prefix = count === 1 ? '' : count + '-';
+    const url = new URL('/' + prefix + date.toLowerCase() + '-cumhuriyet-altini-ata-lira', sources[5].url).href;
     const html = await fetchHtml(url);
     const card = trNumber(html.match(/class="product-price(?:-new)?"[^>]*>\s*([\d.]+,\d{2})\s*TL/i)?.[1]);
     if (!card) return null;
     // The shop fills the EFT field in the browser using the rate in its own page script.
     const rate = Number(html.match(/var rate\s*=\s*(\d+(?:\.\d+)?);\s*[\s\S]{0,700}?var eftPrice\s*=\s*displayedPrice\s*\/\s*\(1\s*\+\s*\(rate\s*\/\s*100\)\);/)?.[1]);
     const transfer = Number.isFinite(rate) ? Math.round(card / (1 + rate / 100) * 100) / 100 : null;
-    return { source: sources[5].name, product: 'Ata Lira', name: date + ' Cumhuriyet Altını - Ata Lira', card, transfer, url };
+    return { source: sources[5].name, product: count === 1 ? 'Ata Lira' : 'Ata Lira (5 adet)',
+      name: (count === 1 ? '' : count + ' Adet ') + date + ' Cumhuriyet Altını - Ata Lira',
+      card, transfer, url, image: productImage(html, url) };
   }));
   if (results.every(result => result.status === 'rejected')) throw results[0].reason;
   return results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : []);
@@ -221,11 +247,12 @@ async function collect(force = false, selected = null) {
   const offers = checks.flatMap(x => x.status === 'fulfilled' ? x.value : []);
   const status = sources.map((s, i) => ({ ...s, ok: checks[i].status === 'fulfilled', error: checks[i].status === 'rejected' ? checks[i].reason.message : null, count: checks[i].status === 'fulfilled' ? checks[i].value.length : 0 }));
   const tracked = ['5 gr Ajda Bilezik', '10 gr Ajda Bilezik'];
-  for (const [product] of productRules.slice(0, 6)) {
+  const datedProducts = [...productRules.slice(0, 6).map(([product]) => product), 'Ata Lira (3 adet)', 'Ata Lira (5 adet)'];
+  for (const product of datedProducts) {
     tracked.push(product + ' · Eski', product + ' · Yeni');
   }
   for (const offer of offers) {
-    if (!productRules.slice(0, 6).some(([product]) => product === offer.product)) continue;
+    if (!datedProducts.includes(offer.product)) continue;
     const date = offer.name.match(/\b(eski|yeni)\b/i)?.[1].toLowerCase();
     if (date) offer.product += date === 'eski' ? ' · Eski' : ' · Yeni';
   }

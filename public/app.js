@@ -41,8 +41,11 @@ function render() {
     return offers.map(offer => {
       const installments = (offer.installments || []).map((total, i) =>
         price(total) + '<small>' + ((offer.installmentCount || 2) + i) + ' taksit</small>').join('<br>');
-      return '<tr><td><a href="' + escapeHtml(offer.url) + '" title="' + escapeHtml(offer.name) +
-        '" target="_blank" rel="noopener">' + label + '</a></td><td>' + escapeHtml(offer.source) +
+      const thumbnail = offer.image
+        ? '<img class="product-thumb" src="' + escapeHtml(offer.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'
+        : '';
+      return '<tr><td><a class="product-link" href="' + escapeHtml(offer.url) + '" title="' + escapeHtml(offer.name) +
+        '" target="_blank" rel="noopener">' + thumbnail + label + '</a></td><td>' + escapeHtml(offer.source) +
         '</td><td>' + price(offer.transfer) + '</td><td>' + price(offer.card) +
         '</td><td>' + (installments || price(null)) + '</td><td>' + price(offer.buy) +
         '</td><td>' + price(offer.sell) + '</td></tr>';
