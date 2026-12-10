@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Altın Radar</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="terminal">
+    <header class="page-heading">
+      <div>
+        <div class="brand"><span class="mark" aria-hidden="true">◆</span> Altın Radar</div>
+        <h1>Altın izleme listesi</h1>
+      </div>
+      <section class="gram-quote" aria-label="Gram altın piyasa fiyatı">
+        <div class="quote-title"><strong>Gram Altın</strong><a href="https://www.haremaltin.com/" target="_blank" rel="noopener">Harem Altın</a></div>
+        <div class="quote-values">
+          <div>Alış<strong id="gram-buy">—</strong></div>
+          <div>Satış<strong id="gram-sell">—</strong></div>
+        </div>
+        <small id="gram-status">Fiyat alınıyor…</small>
+      </section>
+    </header>
+    <div class="controls">
+      <label for="product">Ürün</label>
+      <select id="product"><option value="">Tüm ürünler</option></select>
+      <label for="seller">Satıcı</label>
+      <select id="seller"><option value="">Tüm satıcılar</option></select>
+      <button id="refresh">↻ Fiyatları yenile</button>
+      <button id="settings" aria-expanded="false" aria-controls="site-panel">Ayarlar</button>
+      <span id="updated" role="status">Yükleniyor…</span>
+    </div>
+    <fieldset id="site-panel" hidden>
+      <legend id="site-title">Kontrol edilecek mağazalar</legend>
+      <div id="site-options"></div>
+    </fieldset>
+    <div class="table-scroll">
+      <table aria-label="Altın fiyatları">
+        <thead><tr><th scope="col">Ürün</th><th scope="col">Kaynak</th><th scope="col">Havale / EFT</th><th scope="col">Tek çekim</th><th scope="col">Taksit toplamı</th><th scope="col">Piyasa alış</th><th scope="col">Piyasa satış</th></tr></thead>
+        <tbody id="offers"><tr><td colspan="7">Kaynaklar taranıyor…</td></tr></tbody>
+      </table>
+    </div>
+    <details><summary>Veri kaynakları</summary><div id="sources"></div></details>
+  </main>
+  <script src="./app.js"></script>
+</body>
+</html>
