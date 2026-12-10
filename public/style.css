@@ -34,8 +34,8 @@ tbody tr:nth-child(even):not(:hover):not(:focus-within) { background: #101216; }
 a { color: inherit; text-decoration: none; }
 a:hover { text-decoration: underline; }
 .product { font-weight: 650; }
-.product-link { display: inline-flex; align-items: center; gap: 9px; }
-.product-thumb { width: 33px; height: 33px; object-fit: contain; border-radius: 6px; background: #1c2026; }
+.product-link { display: inline-flex; align-items: center; gap: 12px; }
+.product-thumb { display: block; flex: 0 0 56px; width: 56px; height: 56px; object-fit: contain; border: 1px solid #40454e; border-radius: 8px; background: #fff; }
 .weight { color: var(--gold); }
 .muted, small { color: var(--muted); }
 td small { margin-inline-start: 6px; }
