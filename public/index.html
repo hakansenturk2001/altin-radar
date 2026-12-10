@@ -38,7 +38,17 @@
     </fieldset>
     <div class="table-scroll">
       <table aria-label="Altın fiyatları">
-        <thead><tr><th scope="col">Ürün</th><th scope="col">Kaynak</th><th scope="col">Havale / EFT</th><th scope="col">Tek çekim</th><th scope="col">Taksit toplamı</th><th scope="col">Piyasa alış</th><th scope="col">Piyasa satış</th></tr></thead>
+        <thead>
+          <tr>
+            <th scope="col">Ürün</th>
+            <th scope="col">Kaynak</th>
+            <th scope="col"><button type="button" data-sort="transfer">Havale / EFT</button></th>
+            <th scope="col"><button type="button" data-sort="card">Tek çekim</button></th>
+            <th scope="col"><button type="button" data-sort="installments" title="En düşük taksit toplamına göre sırala">Taksit toplamı</button></th>
+            <th scope="col"><button type="button" data-sort="buy">Piyasa alış</button></th>
+            <th scope="col"><button type="button" data-sort="sell">Piyasa satış</button></th>
+          </tr>
+        </thead>
         <tbody id="offers"><tr><td colspan="7">Kaynaklar taranıyor…</td></tr></tbody>
       </table>
     </div>

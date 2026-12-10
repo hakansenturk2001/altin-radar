@@ -14,6 +14,25 @@ let preferences = {};
 try { preferences = JSON.parse(localStorage.getItem('offer-sites') || '{}') || {}; } catch {}
 const enabled = product => preferences[product] || stores.map(store => store.id);
 let requestNumber = 0;
+let sortKey = '';
+let sortDirection = 1;
+const sortButtons = document.querySelectorAll('[data-sort]');
+const sortValue = offer => {
+  if (sortKey !== 'installments') return offer[sortKey];
+  return Math.min(...(offer.installments || []).filter(value => Number.isFinite(value) && value > 0));
+};
+for (const button of sortButtons) {
+  button.onclick = () => {
+    sortDirection = sortKey === button.dataset.sort ? -sortDirection : 1;
+    sortKey = button.dataset.sort;
+    for (const control of sortButtons) {
+      const header = control.closest('th');
+      if (control === button) header.setAttribute('aria-sort', sortDirection === 1 ? 'ascending' : 'descending');
+      else header.removeAttribute('aria-sort');
+    }
+    if (data.updatedAt) render();
+  };
+}
 const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
 const price = value => value ? money.format(value) : '<span class="muted" aria-label="Fiyat bulunamadı">—</span>';
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char =>
@@ -36,22 +55,29 @@ function render() {
     const label = '<span class="product ' + (product.includes('Ajda') ? 'weight' : '') + '">' +
       escapeHtml(product.replace('Ajda Bilezik', '22 Ayar Ajda Bilezik')) + '</span>';
     if (!offers.length && seller) return [];
-    if (!offers.length) return '<tr><td>' + label + '</td><td colspan="6" class="muted">' +
-      (active.length ? 'Seçili mağazalarda teklif bulunamadı' : 'Mağaza seçilmedi') + '</td></tr>';
+    if (!offers.length) return { html: '<tr><td>' + label + '</td><td colspan="6" class="muted">' +
+      (active.length ? 'Seçili mağazalarda teklif bulunamadı' : 'Mağaza seçilmedi') + '</td></tr>' };
     return offers.map(offer => {
       const installments = (offer.installments || []).map((total, i) =>
         price(total) + '<small>' + ((offer.installmentCount || 2) + i) + ' taksit</small>').join('<br>');
       const thumbnail = offer.image
         ? '<img class="product-thumb" src="' + escapeHtml(offer.image) + '" alt="" width="56" height="56" referrerpolicy="no-referrer">'
         : '';
-      return '<tr><td><a class="product-link" href="' + escapeHtml(offer.url) + '" title="' + escapeHtml(offer.name) +
+      const html = '<tr><td><a class="product-link" href="' + escapeHtml(offer.url) + '" title="' + escapeHtml(offer.name) +
         '" target="_blank" rel="noopener">' + thumbnail + label + '</a></td><td>' + escapeHtml(offer.source) +
         '</td><td>' + price(offer.transfer) + '</td><td>' + price(offer.card) +
         '</td><td>' + (installments || price(null)) + '</td><td>' + price(offer.buy) +
         '</td><td>' + price(offer.sell) + '</td></tr>';
+      return { html, value: sortKey ? sortValue(offer) : null };
     });
-  }).join('');
-  $('#offers').innerHTML = rows || '<tr><td colspan="7">Bu filtrelerle eşleşen teklif yok.</td></tr>';
+  });
+  if (sortKey) rows.sort((a, b) => {
+    const aHasPrice = Number.isFinite(a.value) && a.value > 0;
+    const bHasPrice = Number.isFinite(b.value) && b.value > 0;
+    if (aHasPrice !== bHasPrice) return aHasPrice ? -1 : 1;
+    return aHasPrice ? sortDirection * (a.value - b.value) : 0;
+  });
+  $('#offers').innerHTML = rows.map(row => row.html).join('') || '<tr><td colspan="7">Bu filtrelerle eşleşen teklif yok.</td></tr>';
   $('#sources').innerHTML = data.sources.map(source =>
     '<div class="source">' + escapeHtml(source.name) + '<span>' +
     (source.ok ? source.count + ' teklif' : 'Erişim hatası') + '</span></div>').join('');
