@@ -125,7 +125,10 @@ async function load(force = false) {
     if (number !== requestNumber) return;
     data = next;
     render();
-    if (snapshotMode) renderGram(next);
+    if (snapshotMode && !lastLiveGramAt) {
+      renderGram(next);
+      if (liveGramState === 'offline') showLiveGramOffline();
+    }
   } catch {
     if (number !== requestNumber) return;
     $('#offers').innerHTML = '<tr><td colspan="7">Fiyatlar alınamadı. Yeniden deneyin.</td></tr>';
@@ -135,16 +138,73 @@ async function load(force = false) {
   }
 }
 
+function paintGram(buy, sell, timestamp, label) {
+  $('#gram-buy').textContent = money.format(buy);
+  $('#gram-sell').textContent = money.format(sell);
+  $('#gram-status').textContent = label + ' ' + new Date(timestamp)
+    .toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' });
+}
+
 function renderGram(snapshot) {
   const quote = snapshot.offers.find(offer => offer.source === 'Harem Altın' && offer.product === 'Gram Altın');
   if (!quote) {
     $('#gram-status').textContent = 'Gram fiyatı alınamadı';
     return;
   }
-  $('#gram-buy').textContent = money.format(quote.buy);
-  $('#gram-sell').textContent = money.format(quote.sell);
-  $('#gram-status').textContent = 'Son okuma ' + new Date(snapshot.updatedAt)
-    .toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' });
+  paintGram(quote.buy, quote.sell, snapshot.updatedAt, snapshotMode ? 'Son kayıt' : 'Son okuma');
+}
+
+let lastLiveGramAt = 0;
+let liveGramState = 'connecting';
+let liveRetryDelay = 5000;
+const liveFeedUrl = 'wss://hrmsocketonly.haremaltin.com/socket.io/?EIO=4&transport=websocket';
+
+function showLiveGramOffline() {
+  const timestamp = lastLiveGramAt || data.updatedAt;
+  const hasQuote = $('#gram-buy').textContent !== '—';
+  $('#gram-status').textContent = timestamp && hasQuote
+    ? 'Akış kapalı · Son fiyat ' + new Date(timestamp).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })
+    : 'Canlı bağlantı kurulamadı';
+}
+
+function connectLiveGram() {
+  let socket;
+  try {
+    socket = new WebSocket(liveFeedUrl);
+  } catch {
+    liveGramState = 'offline';
+    showLiveGramOffline();
+    return;
+  }
+  let timeout = setTimeout(() => socket.close(), 12000);
+  socket.onmessage = ({ data: packet }) => {
+    if (typeof packet !== 'string') return;
+    if (packet.startsWith('0')) { socket.send('40'); return; }
+    if (packet === '2') { socket.send('3'); return; }
+    if (!packet.startsWith('42')) return;
+    try {
+      const [event, payload] = JSON.parse(packet.slice(2));
+      const quote = event === 'price_changed' && payload?.data?.KULCEALTIN;
+      const buy = Number(quote?.alis);
+      const sell = Number(quote?.satis);
+      if (!(buy > 0 && sell > 0) || !Number.isFinite(buy + sell)) return;
+      clearTimeout(timeout);
+      timeout = setTimeout(() => socket.close(), 60000);
+      liveGramState = 'live';
+      liveRetryDelay = 5000;
+      lastLiveGramAt = Date.now();
+      paintGram(buy, sell, lastLiveGramAt, 'Canlı · Son okuma');
+    } catch {
+      // Ignore malformed packets and keep the most recent valid quote.
+    }
+  };
+  socket.onclose = () => {
+    clearTimeout(timeout);
+    liveGramState = 'offline';
+    showLiveGramOffline();
+    setTimeout(connectLiveGram, liveRetryDelay);
+    liveRetryDelay = Math.min(liveRetryDelay * 2, 60000);
+  };
 }
 
 async function refreshGram() {
@@ -170,7 +230,8 @@ $('#settings').onclick = () => {
   renderSettings();
 };
 load();
-if (!snapshotMode) refreshGram();
+if (snapshotMode) connectLiveGram();
+else refreshGram();
 
 const fullscreen = $('#fullscreen');
 if (document.fullscreenEnabled) {
